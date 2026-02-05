@@ -25,6 +25,19 @@ const deepseek = new OpenAI({
 // Middleware
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
+
+// Servir PDF con headers especiales para evitar bloqueo de ngrok
+app.get('/public/MENU.pdf', (req, res) => {
+  const rutaPDF = path.join(__dirname, 'public', 'MENU.pdf');
+  if (fs.existsSync(rutaPDF)) {
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="MENU.pdf"');
+    res.sendFile(rutaPDF);
+  } else {
+    res.status(404).send('PDF no encontrado');
+  }
+});
+
 app.use('/public', express.static(path.join(__dirname, 'public')));
 
 // ═══════════════════════════════════════════════════════════════
@@ -577,12 +590,13 @@ async function procesarMensaje(numero, mensaje) {
   // Comando global: HOLA / MENU
   if (['hola', 'hi', 'inicio', 'menu', 'menú', 'start'].some(cmd => msgLower.includes(cmd))) {
     inicializarUsuario(numero);
-    
-    // SOLO enviar el PDF, NO el mensaje de bienvenida aquí
-    await enviarMenuPDF(numero);
-    
-    // Devolver el mensaje de bienvenida como TEXTO, no como XML
-    return `¡Hola! 👋 *Bienvenido/a a nuestra tienda*\n\n📋 *Te acabo de enviar nuestro menú en PDF* 📄\n\n💬 *Ahora escribe tu pedido en un solo mensaje*\n\n📝 *Ejemplo:*\n"Quiero 2 hamburguesas hawaianas y 1 pizza de peperoni"`;
+
+    // URL del PDF - usar URL_PDF_EXTERNA si está configurada, sino usar la local
+    const urlPDF = process.env.URL_PDF_EXTERNA || `${URL_BASE_PUBLICA}/public/MENU.pdf`;
+    return {
+      texto: `¡Hola! 👋 *Bienvenido/a a nuestra tienda*\n\n📋 *Aquí tienes nuestro menú* 📄\n\n💬 *Escribe tu pedido en un solo mensaje*\n\n📝 *Ejemplo:*\n"Quiero 2 hamburguesas hawaianas y 1 pizza de peperoni"`,
+      mediaUrl: urlPDF
+    };
   }
   
   // FLUJO SEGÚN ESTADO
@@ -795,12 +809,23 @@ app.post('/webhook', async (req, res) => {
     const procesarPromise = procesarMensaje(numero, mensaje);
     
     const respuesta = await Promise.race([procesarPromise, timeoutPromise]);
-    
-    console.log(`✅ RESPUESTA GENERADA: "${respuesta.substring(0, 100)}..."`);
-    
+
     const twiml = new twilio.twiml.MessagingResponse();
-    twiml.message(respuesta);
-    
+
+    // Si la respuesta es un objeto con mediaUrl, enviar texto + PDF juntos via TwiML
+    if (respuesta && typeof respuesta === 'object' && respuesta.mediaUrl) {
+      console.log(`✅ RESPUESTA CON PDF: "${respuesta.texto.substring(0, 50)}..."`);
+      console.log(`📄 PDF URL: ${respuesta.mediaUrl}`);
+
+      // Crear mensaje con texto y media juntos
+      const message = twiml.message();
+      message.body(respuesta.texto);
+      message.media(respuesta.mediaUrl);
+    } else {
+      console.log(`✅ RESPUESTA GENERADA: "${respuesta.substring(0, 100)}..."`);
+      twiml.message(respuesta);
+    }
+
     res.writeHead(200, { 'Content-Type': 'text/xml' });
     res.end(twiml.toString());
     
