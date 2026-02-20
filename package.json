@@ -1,12 +1,11 @@
 {
   "name": "chatbot-tienda-whatsapp-mejorado",
-  "version": "2.0.0",
-  "description": "Chatbot de WhatsApp para ventas en tienda - Versión Mejorada",
-  "main": "server.js",
+  "version": "4.0.0",
+  "description": "Chatbot de WhatsApp para ventas en tienda - con Azure SQL Database",
+  "main": "server-azure.js",
   "scripts": {
-    "start": "node server-firebase.js",
-    "dev": "nodemon server-firebase.js",
-    "dev:excel": "nodemon server.js"
+    "start": "node server-azure.js",
+    "dev": "nodemon server-azure.js"
   },
   "keywords": [
     "whatsapp",
@@ -14,18 +13,20 @@
     "tienda",
     "ventas",
     "twilio",
-    "hci"
+    "azure",
+    "sql"
   ],
   "author": "Paula",
   "license": "MIT",
   "dependencies": {
     "body-parser": "^1.20.2",
     "dotenv": "^16.3.1",
-    "exceljs": "^4.3.0",
     "express": "^4.18.2",
-    "firebase-admin": "^13.6.0",
+    "mssql": "^11.0.1",
     "openai": "^4.28.0",
-    "twilio": "^4.19.0"
+    "twilio": "^4.19.0",
+    "helmet": "^8.0.0",
+    "express-rate-limit": "^7.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.0.1"
